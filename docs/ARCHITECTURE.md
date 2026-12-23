@@ -2,7 +2,7 @@
 
 ## Alcance y disposición
 
-`muebles` es un monolito modular con Next.js App Router y TypeScript. Todos los módulos se ejecutarán en la misma aplicación. Esta etapa solo fija la ubicación y los límites de responsabilidad: no incorpora modelos, migraciones, rutas nuevas ni lógica de negocio.
+`muebles` es un monolito modular con Next.js App Router y TypeScript. Todos los módulos se ejecutarán en la misma aplicación. Esta página fija la ubicación y los límites de responsabilidad. El esquema y la migración inicial están documentados en [DATABASE.md](DATABASE.md); aún no hay rutas nuevas ni lógica de negocio.
 
 ```text
 src/
@@ -11,7 +11,7 @@ src/
   integrations/   Adaptadores de servicios externos
   lib/            Configuración y utilidades técnicas compartidas
   types/          Tipos compartidos cuando exista un contrato común real
-prisma/           Esquema y migraciones, en un bloque posterior
+prisma/           Esquema y migraciones de PostgreSQL
 tests/            Pruebas automatizadas
 docs/             Decisiones y documentación técnica
 ```

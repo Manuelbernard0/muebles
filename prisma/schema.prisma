@@ -1,0 +1,276 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum OrderStatus {
+  PENDING
+  CONFIRMED
+  FULFILLED
+  CANCELLED
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+}
+
+enum ShipmentStatus {
+  PENDING
+  IN_TRANSIT
+  DELIVERED
+  FAILED
+}
+
+enum ReservationStatus {
+  ACTIVE
+  RELEASED
+  CONSUMED
+  EXPIRED
+}
+
+model Category {
+  id        String    @id @default(uuid()) @db.Uuid
+  name      String
+  slug      String    @unique
+  products  Product[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+}
+
+model Product {
+  id          String           @id @default(uuid()) @db.Uuid
+  categoryId  String           @db.Uuid
+  category    Category         @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  name        String
+  slug        String           @unique
+  description String?
+  archivedAt  DateTime?
+  variants    ProductVariant[]
+  images      ProductImage[]
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  @@index([categoryId, archivedAt])
+}
+
+model ProductVariant {
+  id          String         @id @default(uuid()) @db.Uuid
+  productId   String         @db.Uuid
+  product     Product        @relation(fields: [productId], references: [id], onDelete: Restrict)
+  sku         String         @unique
+  name        String
+  priceCents  Int
+  lengthMm    Int?
+  widthMm     Int?
+  heightMm    Int?
+  weightGrams Int?
+  images      ProductImage[]
+  packages    Package[]
+  inventory   Inventory?
+  orderItems  OrderItem[]
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  @@index([productId])
+}
+
+model ProductImage {
+  id        String          @id @default(uuid()) @db.Uuid
+  productId String?         @db.Uuid
+  product   Product?        @relation(fields: [productId], references: [id], onDelete: Restrict)
+  variantId String?         @db.Uuid
+  variant   ProductVariant? @relation(fields: [variantId], references: [id], onDelete: Restrict)
+  url       String
+  altText   String?
+  position  Int             @default(0)
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+
+  @@index([productId, position])
+  @@index([variantId, position])
+}
+
+model Package {
+  id          String         @id @default(uuid()) @db.Uuid
+  variantId   String         @db.Uuid
+  variant     ProductVariant @relation(fields: [variantId], references: [id], onDelete: Restrict)
+  lengthMm    Int
+  widthMm     Int
+  heightMm    Int
+  weightGrams Int
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  @@index([variantId])
+}
+
+model Inventory {
+  id           String             @id @default(uuid()) @db.Uuid
+  variantId    String             @unique @db.Uuid
+  variant      ProductVariant     @relation(fields: [variantId], references: [id], onDelete: Restrict)
+  quantity     Int                @default(0)
+  movements    StockMovement[]
+  reservations StockReservation[]
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+}
+
+model StockMovement {
+  id          String    @id @default(uuid()) @db.Uuid
+  inventoryId String    @db.Uuid
+  inventory   Inventory @relation(fields: [inventoryId], references: [id], onDelete: Restrict)
+  delta       Int
+  reason      String
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([inventoryId, createdAt])
+}
+
+model StockReservation {
+  id          String            @id @default(uuid()) @db.Uuid
+  inventoryId String            @db.Uuid
+  inventory   Inventory         @relation(fields: [inventoryId], references: [id], onDelete: Restrict)
+  quantity    Int
+  status      ReservationStatus @default(ACTIVE)
+  expiresAt   DateTime
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  @@index([inventoryId, status, expiresAt])
+}
+
+model User {
+  /// Matches auth.users.id; no FK to Supabase-managed auth tables.
+  id          String    @id @db.Uuid
+  displayName String?
+  customer    Customer?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+model Customer {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String?   @unique @db.Uuid
+  user      User?     @relation(fields: [userId], references: [id], onDelete: Restrict)
+  email     String
+  fullName  String
+  phone     String?
+  addresses Address[]
+  orders    Order[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+}
+
+model Address {
+  id         String   @id @default(uuid()) @db.Uuid
+  customerId String   @db.Uuid
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  recipient  String
+  line1      String
+  line2      String?
+  city       String
+  state      String
+  postalCode String
+  country    String   @default("MX")
+  phone      String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([customerId])
+}
+
+model Order {
+  id                 String      @id @default(uuid()) @db.Uuid
+  customerId         String      @db.Uuid
+  customer           Customer    @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  status             OrderStatus @default(PENDING)
+  currency           String      @default("MXN")
+  subtotalCents      Int
+  shippingCents      Int
+  totalCents         Int
+  shippingRecipient  String
+  shippingLine1      String
+  shippingLine2      String?
+  shippingCity       String
+  shippingState      String
+  shippingPostalCode String
+  shippingCountry    String      @default("MX")
+  shippingPhone      String?
+  items              OrderItem[]
+  payments           Payment[]
+  shipments          Shipment[]
+  createdAt          DateTime    @default(now())
+  updatedAt          DateTime    @updatedAt
+
+  @@index([customerId, createdAt])
+  @@index([status, createdAt])
+}
+
+model OrderItem {
+  id          String         @id @default(uuid()) @db.Uuid
+  orderId     String         @db.Uuid
+  order       Order          @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  variantId   String         @db.Uuid
+  variant     ProductVariant @relation(fields: [variantId], references: [id], onDelete: Restrict)
+  productName String
+  variantName String
+  sku         String
+  unitCents   Int
+  quantity    Int
+  totalCents  Int
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  @@index([orderId])
+  @@index([variantId])
+}
+
+model Payment {
+  id                String        @id @default(uuid()) @db.Uuid
+  orderId           String        @db.Uuid
+  order             Order         @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  status            PaymentStatus @default(PENDING)
+  amountCents       Int
+  provider          String
+  providerReference String?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  @@unique([provider, providerReference])
+  @@index([orderId, status])
+}
+
+model Shipment {
+  id             String         @id @default(uuid()) @db.Uuid
+  orderId        String         @db.Uuid
+  order          Order          @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  status         ShipmentStatus @default(PENDING)
+  carrier        String?
+  trackingNumber String?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  @@index([orderId, status])
+}
+
+model WebhookEvent {
+  id          String    @id @default(uuid()) @db.Uuid
+  provider    String
+  externalId  String
+  payload     Json
+  receivedAt  DateTime  @default(now())
+  processedAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([provider, externalId])
+  @@index([processedAt])
+}

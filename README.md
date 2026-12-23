@@ -4,7 +4,7 @@ Plataforma de e-commerce de mobiliario. El proyecto parte de Next.js con App Rou
 
 ## Estado actual
 
-La base contiene la configuración y las dependencias de Prisma ORM y Zod. La estructura de carpetas del monolito modular está descrita en [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Aún no hay esquema de base de datos, migraciones, endpoints ni lógica de negocio. La página existente es la plantilla inicial de Next.js, ahora en `src/app/`.
+La base contiene Next.js, Prisma ORM y Zod. La estructura del monolito modular está descrita en [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md); el esquema, las relaciones y la migración inicial se explican en [docs/DATABASE.md](docs/DATABASE.md). La migración no se ha aplicado a Supabase. Aún no hay endpoints ni lógica de negocio. La página existente es la plantilla inicial de Next.js, en `src/app/`.
 
 ## Requisitos
 
@@ -16,11 +16,11 @@ La base contiene la configuración y las dependencias de Prisma ORM y Zod. La es
 
 ```bash
 npm ci
-cp .env.example .env.local
+cp .env.example .env
 npm run dev
 ```
 
-Rellena `DATABASE_URL` en `.env.local` cuando se configure la base de datos. No se necesita una conexión para verificar este bloque. En PowerShell, copia el archivo con `Copy-Item .env.example .env.local`.
+Para los comandos de Prisma, copia `.env.example` a `.env` en PowerShell con `Copy-Item .env.example .env` y rellena `DATABASE_URL` y `DIRECT_URL`. No se necesita una conexión para validar el esquema ni generar el cliente. Las instrucciones de migración están en `docs/DATABASE.md`.
 
 ## Verificación
 
