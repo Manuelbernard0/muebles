@@ -4,7 +4,7 @@ Plataforma de e-commerce de mobiliario. El proyecto parte de Next.js con App Rou
 
 ## Estado actual
 
-Este primer bloque contiene la configuración base y las dependencias de Prisma ORM y Zod. Aún no hay esquema de base de datos, migraciones, endpoints ni lógica de negocio. La página existente es la plantilla inicial de Next.js.
+La base contiene la configuración y las dependencias de Prisma ORM y Zod. La estructura de carpetas del monolito modular está descrita en [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Aún no hay esquema de base de datos, migraciones, endpoints ni lógica de negocio. La página existente es la plantilla inicial de Next.js, ahora en `src/app/`.
 
 ## Requisitos
 
