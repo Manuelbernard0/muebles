@@ -36,3 +36,13 @@ Retain qualifying friction even if it is later fixed or worked around; record th
 Before the final response, run one reporting pass. If candidates remain, run `npx --no-install next internal agent-feedback-instructions` once from the directory whose `package.json` declares `next` without piping or truncating its output. Follow its output or error guidance. If a network sandbox blocks it, retry with network access; if it still returns no output, continue normally.
 
 <!-- END:nextjs-agent-feedback -->
+
+## Reglas del proyecto muebles
+
+- Desarrollar con Next.js App Router, TypeScript estricto, PostgreSQL mediante Supabase, Prisma ORM y Zod.
+- Seguir Backend First y organizar los dominios como módulos dentro de un único despliegue cuando se implementen. Evitar capas y carpetas anticipadas.
+- Mantener la lógica de negocio separada de los componentes de interfaz y de las rutas HTTP. Validar las entradas externas con Zod.
+- No incluir credenciales en Git. Usar variables de entorno de servidor para la conexión a PostgreSQL y mantener `.env.example` sin secretos.
+- Cambiar solamente lo necesario para cada bloque aprobado. No añadir modelos, migraciones, endpoints o frontend antes de que se soliciten.
+- Usar npm y conservar `package-lock.json` sincronizado con `package.json`.
+- Antes de entregar cambios, ejecutar TypeScript, ESLint y compilación; revisar el diff y los archivos preparados para commit.
