@@ -2,7 +2,7 @@
 
 La API usa respuestas JSON con `{ "data": ..., "error": null }` en éxito y `{ "data": null, "error": { "code": "...", "message": "..." } }` en error. Las consultas exitosas responden 200. Las entradas inválidas responden 400; un slug inexistente o no público responde 404. Los errores internos responden 500 sin detalles de Prisma. El código 409 queda reservado para conflictos de unicidad en futuras rutas administrativas; actualmente no hay rutas de escritura.
 
-Solo se publican productos con `archivedAt = null` y categorías que contengan al menos uno. El esquema aún no tiene un indicador de publicación para categorías ni gestión de variantes o inventario; por ello la API no afirma disponibilidad de stock ni muestra precios. Las imágenes devueltas son las asociadas directamente al producto.
+Solo se publican productos con `archivedAt = null` y categorías que contengan al menos uno. El esquema no tiene un indicador de publicación para categorías. La API muestra variantes, precios y un indicador de compra calculado a partir del inventario y las reservas vigentes; este indicador puede cambiar entre la consulta y una reserva. Las imágenes devueltas son las asociadas directamente al producto. Véase [INVENTORY.md](INVENTORY.md).
 
 ## Endpoints
 
@@ -36,7 +36,8 @@ Ejemplo de respuesta 200 para `GET /api/products?page=1&limit=2&category=salas&q
         "slug": "sofa-nube",
         "description": "Sofá de tres plazas",
         "category": { "name": "Salas", "slug": "salas" },
-        "images": [{ "url": "https://example.com/sofa-nube.jpg", "altText": "Sofá Nube" }]
+        "images": [{ "url": "https://example.com/sofa-nube.jpg", "altText": "Sofá Nube" }],
+        "variants": [{ "id": "11000000-0000-4000-8000-000000000004", "name": "Azul mate", "color": "Azul", "finish": "Mate", "priceCents": 1299900, "canPurchase": true }]
       }
     ],
     "page": 1,

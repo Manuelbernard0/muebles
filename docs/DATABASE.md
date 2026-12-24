@@ -52,7 +52,7 @@ erDiagram
 
 ## Migración inicial
 
-La migración SQL inicial está preparada en `prisma/migrations/20261223000000_init/migration.sql`, pero **no se ha ejecutado contra Supabase**. Antes de aplicarla, revisa que el proyecto y el esquema `public` de destino no contengan tablas con los mismos nombres. Desde la terminal de VS Code, en la raíz del repositorio:
+La migración SQL inicial está en `prisma/migrations/20261223000000_init/migration.sql` y el propietario confirmó que la aplicó en Supabase. La migración `20261223010000_variant_attributes` añade `color` y `finish` opcionales a ProductVariant; está preparada pero **no se ha ejecutado**. Desde la terminal de VS Code, en la raíz del repositorio, con `DIRECT_URL` configurada:
 
 ```powershell
 npm ci
@@ -64,7 +64,7 @@ npx prisma migrate deploy
 npm run db:generate
 ```
 
-`migrate deploy` aplica la migración registrada sin crear una base sombra. Confirma en Supabase que las tablas y restricciones se hayan creado antes de continuar con la API.
+`migrate deploy` aplica la migración pendiente sin crear una base sombra. Confirma en Supabase que las dos columnas nuevas se hayan creado antes de probar variantes o ejecutar el seed. Véase [INVENTORY.md](INVENTORY.md) para el procedimiento del bloque 05.
 
 ## Supuestos y decisiones pendientes
 

@@ -9,6 +9,10 @@
     "lint": "eslint .",
     "typecheck": "npm run db:generate && next typegen && tsc --noEmit",
     "db:generate": "prisma generate",
+    "db:seed:test": "tsx scripts/test-data.ts seed",
+    "db:clean:test": "tsx scripts/test-data.ts clean",
+    "db:test:integration": "tsx tests/inventory.integration.ts",
+    "test:unit": "tsx tests/inventory.unit.ts",
     "check": "npm run typecheck && npm run lint && npm run build"
   },
   "dependencies": {
@@ -29,6 +33,7 @@
     "eslint-config-next": "16.5.3",
     "prisma": "7.10.1",
     "tailwindcss": "4.3.3",
+    "tsx": "4.23.16",
     "typescript": "^5"
   }
 }

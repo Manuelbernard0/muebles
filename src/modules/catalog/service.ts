@@ -1,5 +1,6 @@
 import { Prisma } from "@/generated/prisma/client";
 import { getPrismaClient } from "@/integrations/prisma";
+import { getAvailabilityForVariants } from "@/modules/inventory/service";
 import { CatalogError } from "./errors";
 import {
   createCategorySchema,
@@ -21,7 +22,25 @@ const productSelect = {
     orderBy: { position: "asc" },
     select: { url: true, altText: true },
   },
+  variants: {
+    orderBy: [{ name: "asc" }, { id: "asc" }],
+    select: { id: true, name: true, color: true, finish: true, priceCents: true },
+  },
 } satisfies Prisma.ProductSelect;
+
+type PublicProduct = Prisma.ProductGetPayload<{ select: typeof productSelect }>;
+
+async function withPublicAvailability(products: PublicProduct[]) {
+  const ids = products.flatMap((product) => product.variants.map((variant) => variant.id));
+  const availability = await getAvailabilityForVariants(ids);
+  return products.map((product) => ({
+    ...product,
+    variants: product.variants.map((variant) => ({
+      ...variant,
+      canPurchase: (availability.get(variant.id) ?? 0) > 0,
+    })),
+  }));
+}
 
 function writeFailure(error: unknown): never {
   if (error instanceof Prisma.PrismaClientKnownRequestError) {
@@ -35,6 +54,13 @@ function writeFailure(error: unknown): never {
 async function requireCategory(id: string) {
   const category = await getPrismaClient().category.findUnique({ where: { id }, select: { id: true } });
   if (!category) throw new CatalogError("INVALID_RELATION", "Category does not exist");
+}
+
+export async function requireActiveProduct(id: string) {
+  const product = await getPrismaClient().product.findFirst({
+    where: { id, archivedAt: null }, select: { id: true },
+  });
+  if (!product) throw new CatalogError("INVALID_RELATION", "Product does not exist or is archived");
 }
 
 export async function listPublicCategories() {
@@ -77,7 +103,7 @@ export async function listPublicProducts(query: ProductQuery) {
     }),
     prisma.product.count({ where }),
   ]);
-  return { items, page: query.page, limit: query.limit, total, totalPages: Math.ceil(total / query.limit) };
+  return { items: await withPublicAvailability(items), page: query.page, limit: query.limit, total, totalPages: Math.ceil(total / query.limit) };
 }
 
 export async function getPublicProduct(input: string) {
@@ -87,7 +113,7 @@ export async function getPublicProduct(input: string) {
     select: productSelect,
   });
   if (!product) throw new CatalogError("NOT_FOUND", "Product not found");
-  return product;
+  return (await withPublicAvailability([product]))[0];
 }
 
 // Internal write operations. No HTTP route exposes them until administrative auth exists.

@@ -4,7 +4,7 @@ Plataforma de e-commerce de mobiliario. El proyecto parte de Next.js con App Rou
 
 ## Estado actual
 
-La base contiene Next.js, Prisma ORM y Zod. La estructura del monolito modular está descrita en [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md); el esquema, las relaciones y la migración inicial se explican en [docs/DATABASE.md](docs/DATABASE.md). La migración no se ha aplicado a Supabase. Aún no hay endpoints ni lógica de negocio. La página existente es la plantilla inicial de Next.js, en `src/app/`.
+La base contiene Next.js, Prisma ORM y Zod. La estructura del monolito modular está descrita en [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md); el esquema y las migraciones se explican en [docs/DATABASE.md](docs/DATABASE.md). La API pública de catálogo y los servicios de variantes e inventario se documentan en [docs/API.md](docs/API.md) y [docs/INVENTORY.md](docs/INVENTORY.md). La migración inicial ya fue aplicada por el propietario; la migración de atributos de variantes permanece pendiente. La página existente es la plantilla inicial de Next.js, en `src/app/`.
 
 ## Requisitos
 
