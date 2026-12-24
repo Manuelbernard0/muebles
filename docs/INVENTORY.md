@@ -35,28 +35,28 @@ http://localhost:3000/api/products/test-sofa
 http://localhost:3000/api/products?page=1&limit=10&sort=name_asc
 ```
 
-`test-salas` y `test-sofa` solo existirán después de ejecutar voluntariamente el seed en la misma base de pruebas que consulta el servidor.
+`test-salas` y `test-sofa` solo existirán después de ejecutar voluntariamente el seed en la base actual de muebles. Los scripts no se ejecutan automáticamente.
 
 ## Datos ficticios y limpieza
 
-El seed crea una categoría `test-salas`, dos productos `test-sofa` y `test-mesa`, dos variantes por producto (SKU con prefijo `TEST-`) e inventarios con 5, 2, 0 y 8 unidades. Usa UUID fijos y nombres `[TEST]`. Es transaccional, no sobrescribe registros y aborta si encuentra datos parciales o identificadores en conflicto. Al repetirlo sobre un conjunto íntegro, no cambia los datos ni reinicia existencias. La base aislada debe tener aplicadas la migración inicial y la migración de atributos de variantes antes de ejecutar el seed.
+El seed crea una categoría `test-salas`, dos productos `test-sofa` y `test-mesa`, dos variantes por producto (SKU con prefijo `TEST-`) e inventarios con 5, 2, 0 y 8 unidades. Usa UUID fijos y nombres `[TEST]`. Es transaccional, no sobrescribe registros y aborta si encuentra datos parciales o identificadores en conflicto. Al repetirlo sobre un conjunto íntegro, no cambia los datos ni reinicia existencias. La base actual debe tener aplicadas la migración inicial y la migración de atributos de variantes antes de ejecutar el seed.
 
-Los scripts exigen `MUEBLES_TEST_DATABASE_URL` de un **proyecto Supabase de pruebas separado** de `DATABASE_URL` y `DIRECT_URL`, y `MUEBLES_TEST_DATA_CONFIRM=TEST_ONLY:<referencia-del-proyecto>`, donde la referencia debe coincidir con la URL de pruebas. Rechazan `NODE_ENV=production` o `VERCEL_ENV=production`. No se ejecutan en instalaciones ni builds. En PowerShell, configura estas variables para tu proyecto aislado antes de ejecutar:
+Los scripts aceptan la **base actual de muebles** cuando `MUEBLES_TEST_USE_CURRENT_DB=YES` y `MUEBLES_TEST_DATA_CONFIRM=TEST_ONLY:<referencia-del-proyecto>` coinciden con `DATABASE_URL`. Comprueban que `DIRECT_URL` apunte al mismo proyecto si está configurada. Rechazan `NODE_ENV=production` y `VERCEL_ENV=production`. Antes de insertar datos ficticios, una verificación transaccional exige que no existan categorías, productos, variantes, inventario ni otras tablas comerciales ajenas a los identificadores TEST; también rechaza reservas previas y movimientos no reconocidos. Si la base ya contiene el conjunto TEST íntegro, repetir el seed no altera sus existencias. Usa tu `.env` local con las URL actuales y ejecuta en PowerShell:
 
 ```powershell
-$env:MUEBLES_TEST_DATABASE_URL = "postgresql://...URL_DE_BASE_DE_PRUEBAS..."
-$env:MUEBLES_TEST_DATA_CONFIRM = "TEST_ONLY:REFERENCIA_DEL_PROYECTO_DE_PRUEBAS"
+$env:MUEBLES_TEST_USE_CURRENT_DB = "YES"
+$env:MUEBLES_TEST_DATA_CONFIRM = "TEST_ONLY:REFERENCIA_DEL_PROYECTO_MUEBLES"
 npm run db:seed:test
 npm run db:test:integration
 npm run db:clean:test
-Remove-Item Env:MUEBLES_TEST_DATABASE_URL
+Remove-Item Env:MUEBLES_TEST_USE_CURRENT_DB
 Remove-Item Env:MUEBLES_TEST_DATA_CONFIRM
 ```
 
-No pegues credenciales en archivos versionados ni en mensajes. Para consultar con Apidog, apunta `DATABASE_URL` localmente a esa misma base aislada durante la prueba. La limpieza se ejecuta en una transacción, verifica la propiedad de los UUID y relaciones, y solo elimina filas de ese conjunto. Aborta si hay pedidos, imágenes, paquetes, cualquier reserva, otros productos de la categoría o movimientos sin motivo de prueba. La prueba de integración elimina las reservas que crea; si queda alguna tras un fallo, revísala y elimínala manualmente antes de limpiar. No usa borrados sin filtros ni restablece la base.
+No definas `MUEBLES_TEST_DATABASE_URL` al usar este procedimiento. No pegues credenciales en archivos versionados ni en mensajes. Para consultar con Apidog, inicia el servidor usando el mismo `DATABASE_URL` local. La limpieza se ejecuta en una transacción, verifica la propiedad de los UUID y relaciones, y solo elimina filas del conjunto TEST. Aborta si hay datos comerciales ajenos, pedidos, imágenes, paquetes, cualquier reserva u otros movimientos. La prueba de integración elimina las reservas que crea; si queda alguna tras un fallo, revísala y elimínala manualmente antes de limpiar. No usa borrados sin filtros ni restablece la base.
 
 ## Verificación
 
-Las pruebas locales sin conexión cubren validación Zod, generación del cliente, TypeScript, ESLint y build. `db:test:integration` prepara los escenarios de consulta pública con variantes, SKU duplicado, stock insuficiente, reserva, liberación, doble transición, consumo y dos reservas simultáneas desde procesos separados. **No se ejecutó contra Supabase**; el resultado depende de tu base de pruebas después del seed. El script restablece el stock de la variante usada y libera reservas activas que haya creado si falla. La limpieza final es manual.
+Las pruebas locales sin conexión cubren validación Zod, generación del cliente, TypeScript, ESLint y build. `db:test:integration` prepara los escenarios de consulta pública con variantes, SKU duplicado, stock insuficiente, reserva, liberación, doble transición, consumo y dos reservas simultáneas desde procesos separados. **No se ejecutó contra Supabase**; el resultado depende de aplicar la migración y ejecutar el seed manualmente en la base actual. El script comprueba de nuevo la ausencia de datos comerciales ajenos antes de modificar existencias, restablece el stock de la variante usada y libera las reservas activas que haya creado si falla. La limpieza final es manual.
 
 La política comercial para variantes sin stock (por ejemplo, preventa) y la caducidad automática de reservas permanecen pendientes de definición. Este bloque interpreta disponibilidad de compra como unidades libres mayores que cero.

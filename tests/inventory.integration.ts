@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { getTestDatabaseUrl } from "../scripts/test-db-guard";
+import { assertNoForeignCommercialData } from "../scripts/test-data-safety";
 
 const originalDatabaseUrl = process.env.DATABASE_URL;
 process.env.DATABASE_URL = getTestDatabaseUrl();
@@ -14,6 +15,24 @@ const sofaId = "11000000-0000-4000-8000-000000000002";
 const variantId = "11000000-0000-4000-8000-000000000005";
 const activeIds: string[] = [];
 const createdIds: string[] = [];
+
+await getPrismaClient().$transaction(async (tx) => {
+  await assertNoForeignCommercialData(tx, {
+    categories: ["11000000-0000-4000-8000-000000000001"],
+    products: [sofaId, "11000000-0000-4000-8000-000000000003"],
+    variants: ["11000000-0000-4000-8000-000000000004", variantId, "11000000-0000-4000-8000-000000000006", "11000000-0000-4000-8000-000000000007"],
+    inventories: ["11000000-0000-4000-8000-000000000008", "11000000-0000-4000-8000-000000000009", "11000000-0000-4000-8000-000000000010", "11000000-0000-4000-8000-000000000011"],
+  });
+  const [category, product, variant] = await Promise.all([
+    tx.category.findUnique({ where: { id: "11000000-0000-4000-8000-000000000001" } }),
+    tx.product.findUnique({ where: { id: sofaId } }),
+    tx.productVariant.findUnique({ where: { id: variantId } }),
+  ]);
+  if (category?.slug !== "test-salas" || product?.slug !== "test-sofa" || product.categoryId !== category.id ||
+      variant?.sku !== "TEST-SOFA-B" || variant.productId !== product.id) {
+    throw new Error("Expected owned TEST fixtures are missing; no records changed");
+  }
+});
 
 async function expectCode(action: () => Promise<unknown>, code: string) {
   await assert.rejects(action, (error: unknown) => error instanceof Error && "code" in error && error.code === code);

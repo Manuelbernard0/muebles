@@ -1,13 +1,14 @@
 import "dotenv/config";
 
 export function getTestDatabaseUrl() {
-  const url = process.env.MUEBLES_TEST_DATABASE_URL;
+  const useCurrentDatabase = process.env.MUEBLES_TEST_USE_CURRENT_DB === "YES";
+  const url = useCurrentDatabase ? process.env.DATABASE_URL : process.env.MUEBLES_TEST_DATABASE_URL;
   if (
     process.env.NODE_ENV === "production" ||
     process.env.VERCEL_ENV === "production" ||
     !url ||
-    url === process.env.DATABASE_URL ||
-    url === process.env.DIRECT_URL
+    (useCurrentDatabase && process.env.MUEBLES_TEST_DATABASE_URL) ||
+    (!useCurrentDatabase && (url === process.env.DATABASE_URL || url === process.env.DIRECT_URL))
   ) throw new Error("Test database guard rejected execution");
   const target = new URL(url);
   if (!["postgres:", "postgresql:"].includes(target.protocol)) {
@@ -24,9 +25,10 @@ export function getTestDatabaseUrl() {
     if (!candidate) continue;
     const current = new URL(candidate);
     const currentRef = projectRef(current);
-    if ((testRef && currentRef && testRef === currentRef) ||
-        (target.hostname === current.hostname && target.pathname === current.pathname && target.username === current.username)) {
-      throw new Error("Test URL points to the application's database");
+    const sameProject = (currentRef && testRef === currentRef) ||
+      (target.hostname === current.hostname && target.pathname === current.pathname && target.username === current.username);
+    if (useCurrentDatabase ? !sameProject : sameProject) {
+      throw new Error(useCurrentDatabase ? "Application URLs refer to different projects" : "Test URL points to the application's database");
     }
   }
   return url;

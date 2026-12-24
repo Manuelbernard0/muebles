@@ -1,6 +1,7 @@
 import { PrismaClient, Prisma } from "../src/generated/prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { getTestDatabaseUrl } from "./test-db-guard";
+import { assertNoForeignCommercialData } from "./test-data-safety";
 
 const url = getTestDatabaseUrl();
 
@@ -20,13 +21,20 @@ const variants = [
   { id: "11000000-0000-4000-8000-000000000007", productId: products[1].id, sku: "TEST-MESA-B", name: "Nogal", color: "Nogal", finish: "Satinado", priceCents: 549900 },
 ];
 const stock = [5, 2, 0, 8];
-const inventoryIds = variants.map((_, index) => `11000000-0000-4000-8000-00000000000${index + 8}`);
+const inventoryIds = variants.map((_, index) => `11000000-0000-4000-8000-${String(index + 8).padStart(12, "0")}`);
+const fixtureIds = {
+  categories: [category.id],
+  products: products.map((row) => row.id),
+  variants: variants.map((row) => row.id),
+  inventories: inventoryIds,
+};
 function sameFields(actual: Record<string, unknown>, expected: Record<string, unknown>) {
   return Object.entries(expected).every(([key, value]) => actual[key] === value);
 }
 
 async function seed() {
   return prisma.$transaction(async (tx) => {
+    await assertNoForeignCommercialData(tx, fixtureIds);
     const [foundCategory, foundProducts, foundVariants, foundInventory] = await Promise.all([
       tx.category.findMany({ where: { OR: [{ id: category.id }, { slug: category.slug }] } }),
       tx.product.findMany({ where: { OR: [{ id: { in: products.map((row) => row.id) } }, { slug: { in: products.map((row) => row.slug) } }] } }),
@@ -59,6 +67,7 @@ async function seed() {
 
 async function clean() {
   return prisma.$transaction(async (tx) => {
+    await assertNoForeignCommercialData(tx, fixtureIds);
     const [foundCategory, foundProducts, foundVariants, foundInventory] = await Promise.all([
       tx.category.findMany({ where: { id: category.id } }),
       tx.product.findMany({ where: { id: { in: products.map((row) => row.id) } } }),
