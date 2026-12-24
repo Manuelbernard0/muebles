@@ -104,8 +104,15 @@ async function clean() {
   }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 }
 
-try {
-  console.log(mode === "seed" ? await seed() : await clean());
-} finally {
-  await prisma.$disconnect();
+async function main() {
+  try {
+    console.log(mode === "seed" ? await seed() : await clean());
+  } finally {
+    await prisma.$disconnect();
+  }
 }
+
+main().catch((error: unknown) => {
+  console.error(error);
+  process.exitCode = 1;
+});
