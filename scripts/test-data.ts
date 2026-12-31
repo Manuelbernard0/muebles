@@ -2,6 +2,7 @@ import { PrismaClient, Prisma } from "../src/generated/prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { getTestDatabaseUrl } from "./test-db-guard";
 import { assertNoForeignCommercialData } from "./test-data-safety";
+import { category, products, variants, stock, inventoryIds, fixtureIds } from "./test-fixtures";
 
 const url = getTestDatabaseUrl();
 
@@ -9,25 +10,7 @@ const mode = process.argv[2];
 if (mode !== "seed" && mode !== "clean") throw new Error("Expected seed or clean");
 
 const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: url, max: 1 }) });
-const category = { id: "11000000-0000-4000-8000-000000000001", name: "[TEST] Salas", slug: "test-salas" };
-const products = [
-  { id: "11000000-0000-4000-8000-000000000002", categoryId: category.id, name: "[TEST] Sofá", slug: "test-sofa" },
-  { id: "11000000-0000-4000-8000-000000000003", categoryId: category.id, name: "[TEST] Mesa", slug: "test-mesa" },
-];
-const variants = [
-  { id: "11000000-0000-4000-8000-000000000004", productId: products[0].id, sku: "TEST-SOFA-A", name: "Azul mate", color: "Azul", finish: "Mate", priceCents: 1299900 },
-  { id: "11000000-0000-4000-8000-000000000005", productId: products[0].id, sku: "TEST-SOFA-B", name: "Gris lino", color: "Gris", finish: "Lino", priceCents: 1399900 },
-  { id: "11000000-0000-4000-8000-000000000006", productId: products[1].id, sku: "TEST-MESA-A", name: "Natural", color: "Natural", finish: "Barniz", priceCents: 499900 },
-  { id: "11000000-0000-4000-8000-000000000007", productId: products[1].id, sku: "TEST-MESA-B", name: "Nogal", color: "Nogal", finish: "Satinado", priceCents: 549900 },
-];
-const stock = [5, 2, 0, 8];
-const inventoryIds = variants.map((_, index) => `11000000-0000-4000-8000-${String(index + 8).padStart(12, "0")}`);
-const fixtureIds = {
-  categories: [category.id],
-  products: products.map((row) => row.id),
-  variants: variants.map((row) => row.id),
-  inventories: inventoryIds,
-};
+
 function sameFields(actual: Record<string, unknown>, expected: Record<string, unknown>) {
   return Object.entries(expected).every(([key, value]) => actual[key] === value);
 }

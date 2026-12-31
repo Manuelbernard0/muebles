@@ -1,6 +1,6 @@
-# API pública de catálogo y carrito
+# API pública de catálogo, carrito y pedidos
 
-La API usa respuestas JSON con `{ "data": ..., "error": null }` en éxito y `{ "data": null, "error": { "code": "...", "message": "..." } }` en error. Las consultas exitosas responden 200. Las entradas inválidas responden 400; un slug inexistente o no público responde 404. Los errores internos responden 500 sin detalles de Prisma. El código 409 queda reservado para conflictos de unicidad en futuras rutas administrativas; actualmente no hay rutas de escritura.
+La API usa respuestas JSON con `{ "data": ..., "error": null }` en éxito y `{ "data": null, "error": { "code": "...", "message": "..." } }` en error. Las consultas exitosas responden 200. Las entradas inválidas responden 400. Un slug inexistente o no público responde 404. Los errores internos responden 500 sin detalles de Prisma.
 
 Solo se publican productos con `archivedAt = null` y categorías que contengan al menos uno. El esquema no tiene un indicador de publicación para categorías. La API muestra variantes, precios y un indicador de compra calculado a partir del inventario y las reservas vigentes; este indicador puede cambiar entre la consulta y una reserva. Las imágenes devueltas son las asociadas directamente al producto. Véase [INVENTORY.md](INVENTORY.md).
 
@@ -13,6 +13,7 @@ Solo se publican productos con `archivedAt = null` y categorías que contengan a
 | GET | `/api/products` | Productos visibles con paginación, filtros y orden. |
 | GET | `/api/products/[slug]` | Un producto visible por slug. |
 | POST | `/api/cart/validate` | Valida y calcula un carrito sin guardar cambios. |
+| POST | `/api/orders` | Crea un pedido pendiente de invitado y reserva sus unidades. |
 
 Los slugs aceptan minúsculas ASCII, dígitos y guiones entre segmentos, hasta 120 caracteres. Los parámetros desconocidos o duplicados producen 400 en `/api/products`.
 
@@ -201,3 +202,87 @@ ORDER BY i."variantId";
 ```
 
 Las pruebas locales de `npm run test:unit` usan un sustituto de Prisma en memoria para el carrito. No requieren Supabase.
+
+## POST /api/orders
+
+Antes de probar, aplica la [migración de pedidos](ORDERS.md#migración-manual) y ejecuta `npm run dev`. La solicitud crea registros. Para que la [limpieza de pruebas](ORDERS.md#limpieza-de-pedidos-test) los reconozca, usa las claves y los datos TEST exactos que aparecen aquí. Comprueba las variantes y precios con `GET http://localhost:3000/api/products?category=test-salas` sin volver a ejecutar el seed.
+
+### Pedido de prueba en Apidog
+
+No requiere cuenta ni token. Selecciona **Body → JSON**, sin parámetros de consulta.
+
+```http
+POST http://localhost:3000/api/orders
+Content-Type: application/json
+Idempotency-Key: 71000000-0000-4000-8000-000000000001
+```
+
+```json
+{
+  "buyer": {
+    "fullName": "[TEST] Invitado",
+    "email": "test-order-1@example.com"
+  },
+  "shippingAddress": {
+    "recipient": "[TEST] Invitado",
+    "line1": "[TEST] Calle 7",
+    "city": "Puebla",
+    "state": "Puebla",
+    "postalCode": "72000",
+    "country": "MX"
+  },
+  "items": [
+    { "variantId": "11000000-0000-4000-8000-000000000004", "quantity": 1 },
+    { "variantId": "11000000-0000-4000-8000-000000000007", "quantity": 2 }
+  ]
+}
+```
+
+La clave debe ser un UUID v4 nuevo por intento de compra, reutilizado para cada reintento de ese pedido. Las claves fijas de esta guía se reservan para las pruebas. El correo se recorta y normaliza a minúsculas. Se admiten `buyer.phone`, `shippingAddress.phone` y `shippingAddress.line2` opcionales. El país admite dos letras y por defecto es `MX`. El código postal mexicano exige cinco dígitos como texto. Se agrupan las cantidades de variantes repetidas. El servidor rechaza campos adicionales, incluidos importes, estados e identificadores de clientes.
+
+**Respuesta esperada con el seed inicial** — HTTP 201. Los marcadores entre ángulos representan el UUID y la fecha ISO que genera el servidor. Copia el `data.id` recibido para comprobar la reserva.
+
+```json
+{
+  "data": {
+    "id": "<UUID generado por el servidor>",
+    "status": "PENDING",
+    "expiresAt": "<fecha UTC de vencimiento en formato ISO 8601>",
+    "currency": "MXN",
+    "subtotalCents": 2399700,
+    "shippingCents": null,
+    "totalCents": null
+  },
+  "error": null
+}
+```
+
+La reserva dura 15 minutos. Los dos importes nulos quedan pendientes de cotización. El envío aún no tiene tarifa. No hay GET público de pedidos.
+
+### Reintentos y errores en Apidog
+
+Prueba estos casos en orden, durante la vigencia de la reserva. Después de cada cambio vuelve al JSON original. Comprueba los recuentos con la [consulta de reservas](ORDERS.md#verificar-reservas).
+
+| Solicitud | HTTP | Resultado |
+| --- | --- | --- |
+| Reenviar el pedido con la misma clave y cuerpo | 200 | Mismo `id`, importes y vencimiento. No crea reservas adicionales. |
+| Invertir el orden de las líneas con la misma clave | 200 | Mismo pedido. |
+| Cambiar la primera cantidad a 2 con la misma clave | 409 | `IDEMPOTENCY_CONFLICT` |
+| Repetir el original con la clave `71000000-0000-4000-8000-000000000004` antes del vencimiento | 429 | `ORDER_LIMIT` por correo. |
+| Quitar la clave, enviar `items: []`, una cantidad 0 o decimal, omitir el nombre, usar código postal `"12"` o añadir `priceCents` | 400 | `INVALID_REQUEST` |
+| Repetir el original con su clave inicial tras vencer | 200 | Mismo `id` con `status: "CANCELLED"`. No renueva el plazo. |
+
+Para probar falta de stock **antes de crear el primer pedido**, cambia solo el primer UUID del original a `11000000-0000-4000-8000-000000000006` (Natural sin existencias en el seed inicial). Un carrito con existencias insuficientes o una variante inexistente o archivada también devuelve HTTP 409. Las solicitudes rechazadas no guardan la clave.
+
+```json
+{ "data": null, "error": { "code": "CART_UNAVAILABLE", "message": "Cart is no longer available" } }
+```
+
+| HTTP | `error.code` | `error.message` |
+| --- | --- | --- |
+| 400 | `INVALID_REQUEST` | `Invalid request` |
+| 409 | `IDEMPOTENCY_CONFLICT` | `Idempotency key already used for a different request` |
+| 429 | `ORDER_LIMIT` | `Pending order limit reached` |
+| 500 | `INTERNAL_ERROR` | `Internal server error` |
+
+La [guía de pedidos](ORDERS.md) incluye la prueba con las últimas dos unidades, las comprobaciones históricas y la limpieza selectiva.

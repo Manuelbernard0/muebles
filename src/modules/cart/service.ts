@@ -1,12 +1,18 @@
+import type { Prisma } from "@/generated/prisma/client";
 import { listPublicVariantsByIds } from "@/modules/catalog/variant-service";
 import { getAvailabilityForVariants } from "@/modules/inventory/service";
 import { cartSchema, centsSchema } from "./validation";
 
 export async function validateCart(input: unknown) {
-  const quantities = cartSchema.parse(input);
-  const variants = await listPublicVariantsByIds([...quantities.keys()]);
+  const { items } = cartSchema.parse(input);
+  const { cart } = await quoteCart(items);
+  return cart;
+}
+
+export async function quoteCart(quantities: Map<string, number>, tx?: Prisma.TransactionClient) {
+  const variants = await listPublicVariantsByIds([...quantities.keys()], tx);
   const byId = new Map(variants.map((variant) => [variant.id, variant]));
-  const availability = await getAvailabilityForVariants([...byId.keys()]);
+  const availability = await getAvailabilityForVariants([...byId.keys()], tx);
 
   let subtotalCents = 0;
   const items = Array.from(quantities, ([variantId, quantity]) => {
@@ -33,5 +39,6 @@ export async function validateCart(input: unknown) {
       issue,
     };
   });
-  return { items, subtotalCents, canCheckout: items.every((item) => item.canPurchase) };
+  const cart = { items, subtotalCents, canCheckout: items.every((item) => item.canPurchase) };
+  return { cart, variants: byId };
 }

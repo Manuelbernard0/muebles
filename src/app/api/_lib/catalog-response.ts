@@ -16,6 +16,6 @@ export function handleApiError(error: unknown) {
     const status = error.code === "NOT_FOUND" ? 404 : error.code === "CONFLICT" ? 409 : 400;
     return fail(status, error.code, error.message);
   }
-  console.error("Catalog API internal error");
+  console.error("API internal error");
   return fail(500, "INTERNAL_ERROR", "Internal server error");
 }

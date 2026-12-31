@@ -47,4 +47,4 @@ Los nombres siguientes describen responsabilidades futuras; todavía no existen 
 | Gestión de imágenes (`images`) | Referencias, metadatos y reglas de uso de imágenes | El almacenamiento externo queda en integraciones. |
 | Notificaciones (`notifications`) | Composición y despacho de avisos | El transporte por correo u otros canales queda en integraciones. |
 
-Catálogo e inventario ya tienen servicios internos; sus operaciones y límites se documentan en [INVENTORY.md](INVENTORY.md). Los demás módulos se crearán cuando se desarrollen sus capacidades, sin capas vacías por adelantado.
+Los [pedidos](ORDERS.md) reutilizan el [carrito](API.md#post-apicartvalidate), el catálogo y el [inventario](INVENTORY.md) dentro de una transacción compartida. Solo la creación de pedidos es pública. La consulta, la cancelación y el vencimiento son operaciones internas.

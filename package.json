@@ -11,8 +11,10 @@
     "db:generate": "prisma generate",
     "db:seed:test": "tsx scripts/test-data.ts seed",
     "db:clean:test": "tsx scripts/test-data.ts clean",
+    "db:clean:test:orders": "tsx scripts/clean-test-orders.ts",
     "db:test:integration": "tsx tests/inventory.integration.ts",
     "test:unit": "tsx tests/inventory.unit.ts && tsx tests/cart.unit.ts",
+    "test:orders": "tsx tests/orders.local.ts",
     "check": "npm run typecheck && npm run lint && npm run build"
   },
   "dependencies": {

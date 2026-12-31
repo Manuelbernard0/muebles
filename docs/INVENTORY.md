@@ -1,18 +1,8 @@
 # Variantes e inventario
 
-## Cambio de esquema pendiente
+## Compatibilidad con pedidos
 
-`ProductVariant` incorpora `color` y `finish` opcionales. La migración `prisma/migrations/20261223010000_variant_attributes/migration.sql` está preparada, pero **no se ejecutó**. Para aplicar el cambio en tu entorno, después de revisar la conexión `DIRECT_URL`:
-
-```powershell
-git pull origin main
-npm ci
-npx prisma migrate status
-npx prisma migrate deploy
-npm run db:generate
-```
-
-El código nuevo requiere esta migración antes de consultar productos con variantes o crear variantes. No se cambiaron las variables de entorno existentes.
+`ProductVariant` incorpora `color` y `finish` opcionales. Desde el bloque 07, aplica la [migración de pedidos](ORDERS.md#migración-manual) antes de ejecutar los servicios. Las reservas con `orderItemId` se cierran junto con el pedido. Las operaciones individuales y `releaseExpiredReservations` quedan para reservas independientes.
 
 ## Servicios internos
 
@@ -38,6 +28,8 @@ http://localhost:3000/api/products?page=1&limit=10&sort=name_asc
 `test-salas` y `test-sofa` solo existirán después de ejecutar voluntariamente el seed en la base actual de muebles. Los scripts no se ejecutan automáticamente.
 
 ## Datos ficticios y limpieza
+
+Si hay pedidos del bloque 07, los comandos de prueba de inventario se bloquean. Para conservar el catálogo usa exclusivamente la [limpieza de pedidos TEST](ORDERS.md#limpieza-de-pedidos-test). El procedimiento de abajo es para probar el ciclo completo del bloque 05, incluida la eliminación del catálogo ficticio.
 
 El seed crea una categoría `test-salas`, dos productos `test-sofa` y `test-mesa`, dos variantes por producto (SKU con prefijo `TEST-`) e inventarios con 5, 2, 0 y 8 unidades. Usa UUID fijos y nombres `[TEST]`. Es transaccional, no sobrescribe registros y aborta si encuentra datos parciales o identificadores en conflicto. Al repetirlo sobre un conjunto íntegro, no cambia los datos ni reinicia existencias. La base actual debe tener aplicadas la migración inicial y la migración de atributos de variantes antes de ejecutar el seed.
 

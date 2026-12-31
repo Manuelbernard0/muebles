@@ -32,10 +32,10 @@ export async function createVariant(input: unknown) {
   }
 }
 
-export async function listPublicVariantsByIds(ids: string[]) {
-  return getPrismaClient().productVariant.findMany({
+export async function listPublicVariantsByIds(ids: string[], db: Prisma.TransactionClient = getPrismaClient()) {
+  return db.productVariant.findMany({
     where: { id: { in: ids }, product: { archivedAt: null } },
-    select: { ...publicVariantSelect, product: { select: productSummarySelect } },
+    select: { ...publicVariantSelect, sku: true, product: { select: productSummarySelect } },
   });
 }
 

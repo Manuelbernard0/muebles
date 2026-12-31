@@ -20,9 +20,10 @@ Copia `.env.example` a `.env` y completa ambas URL con los valores de tu proyect
 
 - Category 1:N Product; Product 1:N ProductVariant. `slug` es único en Category y Product; `sku` es único en ProductVariant.
 - ProductImage pertenece exactamente a Product **o** ProductVariant; la migración lo exige con un `CHECK`. Cada variante admite varios Package; las dimensiones de la variante describen el mueble y las de Package el embalaje, en milímetros y gramos.
-- ProductVariant 1:0..1 Inventory. Inventory 1:N StockMovement y 1:N StockReservation. Las reservas positivas incluyen estado y `expiresAt`; su caducidad y el cálculo de disponibilidad requerirán lógica transaccional en un bloque posterior.
+- ProductVariant 1:0..1 Inventory. Inventory 1:N StockMovement y 1:N StockReservation. Las reservas activas sin vencer reducen la disponibilidad. `StockReservation.orderItemId` es único y opcional para conservar las reservas independientes del bloque 05.
 - User 1:0..1 Customer. `User.id` es un UUID previsto para corresponder a `auth.users.id`, sin modificar ni referenciar por clave externa el esquema administrado por Supabase. Customer puede existir sin User. Customer 1:N Address y 1:N Order.
-- Order 1:N OrderItem, Payment y Shipment. OrderItem referencia ProductVariant, pero guarda nombre del producto, nombre de variante, SKU, precio unitario, cantidad y total. Order guarda la dirección de envío como copia, sin depender de Address. Así, las ediciones posteriores no cambian la lectura histórica.
+- Order 1:N OrderItem, Payment y Shipment. OrderItem conserva nombre del producto y variante, color, acabado, SKU, precio unitario, cantidad y subtotal. Order guarda copias del comprador y del envío. `shippingCents` y `totalCents` son nulos hasta cotizar.
+- Order exige clave de idempotencia única, huella de la solicitud y vencimiento. El índice parcial SQL `Order_pending_buyer_key` limita a un pedido pendiente por correo normalizado. Se mantiene en la migración, fuera del esquema de Prisma.
 - WebhookEvent tiene unicidad `(provider, externalId)` para deduplicación. Payment tiene unicidad `(provider, providerReference)` cuando existe una referencia.
 - Todas las entidades tienen UUID, `createdAt` y `updatedAt`; WebhookEvent añade `receivedAt`. Las claves externas usan `RESTRICT` para evitar borrar datos relacionados. Product usa `archivedAt` en lugar de eliminación para conservar referencias históricas.
 - Los importes son enteros en centavos de MXN. La migración añade restricciones para importes y existencias no negativos, cantidades y medidas positivas, movimientos distintos de cero, moneda MXN y propietario único de cada imagen. Prisma no expresa estos `CHECK` en el esquema.
@@ -43,6 +44,7 @@ erDiagram
   Customer ||--o{ Address : saves
   Customer ||--o{ Order : places
   Order ||--o{ OrderItem : contains
+  OrderItem |o--o| StockReservation : holds
   ProductVariant ||--o{ OrderItem : referenced_by
   Order ||--o{ Payment : paid_by
   Order ||--o{ Shipment : shipped_by
@@ -50,9 +52,9 @@ erDiagram
 
 `WebhookEvent` se mantiene independiente hasta definir qué proveedores y flujos lo consumirán.
 
-## Migración inicial
+## Migraciones
 
-La migración SQL inicial está en `prisma/migrations/20261223000000_init/migration.sql` y el propietario confirmó que la aplicó en Supabase. La migración `20261223010000_variant_attributes` añade `color` y `finish` opcionales a ProductVariant; está preparada pero **no se ha ejecutado**. Desde la terminal de VS Code, en la raíz del repositorio, con `DIRECT_URL` configurada:
+En una instalación nueva configura primero las dos conexiones. Para la base actual, que ya tiene los datos del bloque 05, sigue directamente la [migración manual de pedidos](ORDERS.md#migración-manual).
 
 ```powershell
 npm ci
@@ -64,11 +66,11 @@ npx prisma migrate deploy
 npm run db:generate
 ```
 
-`migrate deploy` aplica la migración pendiente sin crear una base sombra. Confirma en Supabase que las dos columnas nuevas se hayan creado antes de probar variantes o ejecutar el seed. Véase [INVENTORY.md](INVENTORY.md) para el procedimiento del bloque 05.
+`migrate deploy` aplica todas las migraciones pendientes. `20261231000000_guest_orders` exige que no haya pedidos anteriores. No asigna claves ni datos ficticios a registros históricos.
 
 ## Supuestos y decisiones pendientes
 
 - El lanzamiento usa solo MXN y no modela impuestos, descuentos ni devoluciones parciales. Cambiar estas reglas requerirá ampliar el esquema y los cálculos de pedidos.
 - Cada variante representa una unidad física vendible. Se permiten varios embalajes por variante; todavía no se define cómo se asignan unidades a paquetes en un envío.
-- El cliente puede ser invitado o vincularse más tarde a Supabase Auth. Aún no se define el mecanismo de sincronización de `auth.users` con User ni las políticas RLS.
-- No se fija aún la política de expiración/liberación de reservas ni el método de conciliación de pagos, envíos y webhooks. Estas decisiones afectarán la lógica transaccional posterior.
+- La compra se realiza como invitado. No se crean cuentas ni se reutilizan clientes por correo.
+- Las reservas de pedido vencen a los 15 minutos. La conciliación de pagos, envíos y webhooks sigue pendiente.
