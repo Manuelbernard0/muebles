@@ -12,9 +12,13 @@ import {
 } from "./validation";
 
 const categorySelect = { name: true, slug: true } satisfies Prisma.CategorySelect;
+export const productSummarySelect = { name: true, slug: true } satisfies Prisma.ProductSelect;
+export const publicVariantSelect = {
+  id: true, name: true, color: true, finish: true, priceCents: true,
+} satisfies Prisma.ProductVariantSelect;
+
 const productSelect = {
-  name: true,
-  slug: true,
+  ...productSummarySelect,
   description: true,
   category: { select: categorySelect },
   images: {
@@ -24,7 +28,7 @@ const productSelect = {
   },
   variants: {
     orderBy: [{ name: "asc" }, { id: "asc" }],
-    select: { id: true, name: true, color: true, finish: true, priceCents: true },
+    select: publicVariantSelect,
   },
 } satisfies Prisma.ProductSelect;
 

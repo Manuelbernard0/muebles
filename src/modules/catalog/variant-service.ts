@@ -2,7 +2,7 @@ import { Prisma } from "@/generated/prisma/client";
 import { getPrismaClient } from "@/integrations/prisma";
 import { getAvailableUnits, getAvailabilityForVariants } from "@/modules/inventory/service";
 import { CatalogError } from "./errors";
-import { requireActiveProduct } from "./service";
+import { productSummarySelect, publicVariantSelect, requireActiveProduct } from "./service";
 import { createVariantSchema, updateVariantSchema, variantIdSchema } from "./variant-validation";
 
 function variantWriteFailure(error: unknown): never {
@@ -30,6 +30,13 @@ export async function createVariant(input: unknown) {
   } catch (error) {
     variantWriteFailure(error);
   }
+}
+
+export async function listPublicVariantsByIds(ids: string[]) {
+  return getPrismaClient().productVariant.findMany({
+    where: { id: { in: ids }, product: { archivedAt: null } },
+    select: { ...publicVariantSelect, product: { select: productSummarySelect } },
+  });
 }
 
 export async function getVariant(id: string) {
